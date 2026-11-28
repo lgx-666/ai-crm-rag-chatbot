@@ -57,7 +57,7 @@ def import_files(directory: str, collection: str, extensions=('.pdf', '.docx', '
     #       保证三者长度始终一致——vector_db.add_documents_to_collection 会做长度校验。
     seen, unique_chunks, unique_metas, ids = set(), [], [], []
     for chunk, meta in zip(all_chunks, metadatas):
-        cid = hashlib.md5(chunk.encode("utf-8")).hexdigest()
+        cid = hashlib.md5("".join(chunk.split()).encode("utf-8")).hexdigest()
         if cid in seen:
             continue                 # 同内容已收过，跳过
         seen.add(cid)

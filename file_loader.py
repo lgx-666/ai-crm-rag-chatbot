@@ -1,5 +1,6 @@
 # file_loader.py
 import os
+import json
 import re
 import pypdf
 from typing import List
@@ -181,6 +182,57 @@ def chunk_text(text: str, chunk_size: int = 500, overlap: int = 50,
     # 最后一道过滤：丢掉过短碎片，避免它们以"高相似短句"的身份抢走正文的召回位。
     return [c for c in chunks if len(c) >= min_chunk]
 
+def _figure_chunks(file_path: str, prose: List[str]) -> List[str]:
+    side = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                        "data", "figure_text",
+                        os.path.splitext(os.path.basename(file_path))[0] + ".json")
+    if not os.path.exists(side):
+        return []
+    with open(side, encoding="utf-8") as f:
+        figures = json.load(f).get("figures", [])
+    prose_lines = {"".join(x.split()) for x in "\n".join(prose).split("\n")}
+    stem = os.path.splitext(os.path.basename(file_path))[0]
+    out = []
+    for fig in figures:
+        kept = [ln for ln in fig["text"].split("\n")
+                if ln.strip() and "".join(ln.split()) not in prose_lines]
+        if not kept:
+            continue
+        fig_text = clean_text("\n".join(kept))
+        for c in chunk_text(fig_text, 500, 50, 30):
+            out.append("[图 p%d|%s] " % (fig["page"], stem) + c)
+    return out
+
+
+_CLEAN_CJK_SP = re.compile("([一-鿿]) ([一-鿿])")
+_CLEAN_BADCHAR = re.compile("[" + chr(0xFFFD) + chr(0x00) + "-" + chr(0x08) + chr(0x0B) + chr(0x0C) + chr(0x0E) + "-" + chr(0x1F) + chr(0xE000) + "-" + chr(0xF8FF) + "]")
+_CLEAN_PAGENO = re.compile(r"^\d{1,4}$")
+_CLEAN_NUMUNIT = re.compile(r"(\d) (年|月|日|MB|GB|KB|ms)")
+_CLEAN_GARBLED = re.compile("[" + chr(0x80) + "-" + chr(0xFF) + "]")
+_CLEAN_NOISE_KW = ["扫码", "知识星球", "公众号", "微信", "领取", "加老师", "二维码"]
+
+
+def clean_text(text: str) -> str:
+    lines = []
+    for ln in text.split("\n"):
+        s = ln.strip()
+        if not s:
+            continue
+        if any(k in s for k in _CLEAN_NOISE_KW):
+            continue
+        if _CLEAN_PAGENO.match(s):
+            continue
+        if len(_CLEAN_GARBLED.findall(s)) >= 2 and not re.search(r"[{}();=<>@]", s):
+            continue
+        lines.append(s)
+    t = "\n".join(lines)
+    t = _CLEAN_BADCHAR.sub("", t)
+    t = _CLEAN_CJK_SP.sub(r"\1\2", t)
+    t = _CLEAN_NUMUNIT.sub(r"\1\2", t)
+    t = re.sub(r"[ \t\r\f\v]+", " ", t)
+    t = re.sub(r"\n\s*\n+", "\n", t).strip()
+    return t
+
 def load_and_chunk_file(file_path: str, chunk_size: int = 500, overlap: int = 50) -> List[str]:
     full_text = extract_text(file_path)
     print(f"提取文本长度: {len(full_text)}")   # 临时调试
@@ -190,6 +242,6 @@ def load_and_chunk_file(file_path: str, chunk_size: int = 500, overlap: int = 50
     # 而换行恰恰是 pypdf 唯一给出的版面信号（每页末尾追加了一个 \n），
     # 压掉它，上面的按行聚合就退化成"整篇一行"，只能走滑窗，段落边界全丢。
     # 现在只压"水平方向"的空白（空格/制表/回车/换页），保留 \n，并把连续空行并成一个换行。
-    full_text = re.sub(r'[ \t\r\f\v]+', ' ', full_text)
-    full_text = re.sub(r'\n\s*\n+', '\n', full_text).strip()
-    return chunk_text(full_text, chunk_size, overlap)
+    full_text = clean_text(full_text)
+    prose = chunk_text(full_text, chunk_size, overlap)
+    return prose + _figure_chunks(file_path, prose)
