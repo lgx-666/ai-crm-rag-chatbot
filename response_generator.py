@@ -16,9 +16,9 @@ from config import (
     MEMORY_WINDOW, MEMORY_MAX_CHARS, SUMMARY_THRESHOLD,      # ← 记忆编排用得到，摘 COLLECTION 时别把它们一起带走
     QWEN_DISABLE_THINKING,
     RAG_MAX_TOKENS, CHAT_MAX_TOKENS, WEB_MAX_TOKENS,
-    SUMMARY_MAX_TOKENS,
+    SUMMARY_MAX_TOKENS,RERANK_POOL
 )
-from db.vector_db import query_collection
+from db.vector_db import query_collection, rerank_topk
 from kb_router import retrieval_plan
 from observability import generation, usage_from,span
 from db.sqlite_db import (                             
@@ -72,7 +72,8 @@ def stream_response_from_vectorstore(query, phone_number, history=None, summary=
     sp = span("retrieval", {"query": query, "plan": [[c, k] for c, k in plan]})
     for coll_name, k in plan:
         try:
-            docs, metas = query_collection(coll_name, query, n_results=k)
+            docs, metas = query_collection(coll_name, query, n_results=RERANK_POOL)
+            docs, metas = rerank_topk(query, docs, metas, k)
             pairs.extend(zip(docs, metas))
         except Exception as e:
             # 单个集合检索失败只少一份参考材料，不该让整个回答挂掉

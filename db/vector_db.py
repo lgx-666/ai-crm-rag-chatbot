@@ -1,7 +1,7 @@
 # db/vector_db.py
 import chromadb
 from chromadb.config import Settings
-from config import CHROMA_PERSIST_DIR, COLLECTION_MARKET, COLLECTION_COURSE, EMBEDDING_MODEL
+from config import CHROMA_PERSIST_DIR, COLLECTION_MARKET, COLLECTION_COURSE, EMBEDDING_MODEL, RERANK_MODEL, RERANK_POOL
 from chromadb.utils.embedding_functions import SentenceTransformerEmbeddingFunction
 from utils.logging_config import setup_logging
 
@@ -10,6 +10,20 @@ logger = setup_logging()
 _chroma_client = None
 _market_collection = None
 _course_collection = None
+_reranker = None
+
+
+def rerank_topk(query, docs, metas, k):
+    global _reranker
+    if not RERANK_MODEL or len(docs) <= k:
+        return docs[:k], metas[:k]
+    if _reranker is None:
+        from sentence_transformers import CrossEncoder
+        _reranker = CrossEncoder(RERANK_MODEL)
+    pool, pmeta = docs[:RERANK_POOL], metas[:RERANK_POOL]
+    scores = _reranker.predict([(query, d) for d in pool])
+    order = sorted(range(len(pool)), key=lambda i: -scores[i])[:k]
+    return [pool[i] for i in order], [pmeta[i] for i in order]
 
 # ------------ 初始化 Chroma 向量数据库
 def init_vectorstores():

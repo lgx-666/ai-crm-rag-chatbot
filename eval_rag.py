@@ -23,8 +23,8 @@ from datetime import datetime
 from importlib.metadata import version as _pkg_version   # 读 ragas 版本号，不用 import ragas 本体
 
 from config import (OPENAI_API_KEY, OPENAI_BASE_URL, MODEL_NAME, EMBEDDING_MODEL,
-                    QWEN_DISABLE_THINKING, RAG_MAX_TOKENS)
-from db.vector_db import init_vectorstores, query_collection
+                    QWEN_DISABLE_THINKING, RAG_MAX_TOKENS,RERANK_POOL)
+from db.vector_db import init_vectorstores, query_collection, rerank_topk
 from kb_router import retrieval_plan
 from response_generator import stream_response_from_vectorstore
 from observability import eval_span        # #63：给每题开一条可回读的父 span，拿它的 trace_id
@@ -179,7 +179,8 @@ def retrieve_contexts(query):
     """
     docs = []
     for coll_name, k in retrieval_plan(query):
-        part, _ = query_collection(coll_name, query, n_results=k)
+        part, metas = query_collection(coll_name, query, n_results=RERANK_POOL)
+        part, _ = rerank_topk(query, part, metas, k)
         docs.extend(part)
     seen, out = set(), []
     for d in docs:

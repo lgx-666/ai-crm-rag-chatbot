@@ -16,6 +16,8 @@ OPENAI_BASE_URL = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1")
 MODEL_NAME = os.getenv("MODEL_NAME", "gpt-3.5-turbo")
 
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "BAAI/bge-base-zh-v1.5")
+RERANK_MODEL = os.getenv("RERANK_MODEL", "")
+RERANK_POOL = int(os.getenv("RERANK_POOL", "6"))
 
 # 博查搜索API配置
 BOCHA_API_KEY = os.getenv("BOCHA_API_KEY", "")
