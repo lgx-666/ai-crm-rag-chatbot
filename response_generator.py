@@ -68,6 +68,7 @@ def stream_response_from_vectorstore(query, phone_number, history=None, summary=
     #    所以 Java 问题即使检到正文也只能落在 [3][4]。
     #    现在不该参与的集合整个不查：跨域槽 50% → 0%，目标文档回到 [1]。
     pairs = []
+    failed = []
     plan = retrieval_plan(query)
     sp = span("retrieval", {"query": query, "plan": [[c, k] for c, k in plan]})
     for coll_name, k in plan:
@@ -76,10 +77,13 @@ def stream_response_from_vectorstore(query, phone_number, history=None, summary=
             docs, metas = rerank_topk(query, docs, metas, k)
             pairs.extend(zip(docs, metas))
         except Exception as e:
-            # 单个集合检索失败只少一份参考材料，不该让整个回答挂掉
+            # 单个集合检索失败只少一份参考材料，不该让整个回答挂掉；
+            # 但失败必须可见：遥测记 ERROR、提示词降级声明，避免坏检索伪装成正常回答。
             logger.error("知识库检索失败(%s): %s", coll_name, e)
+            failed.append(coll_name)
     sp.end({"chunks": len(pairs), "chars": sum(len(d) for d, _ in pairs),
-            "sources": [(m or {}).get("source", "") for _, m in pairs]})
+            "sources": [(m or {}).get("source", "") for _, m in pairs]},
+            error=Exception("知识库检索失败: " + ", ".join(failed)) if failed else None)
             
     # 2. 按文档文本去重（相同内容只留一份，并保留它的来源）
     seen, unique_pairs = set(), []
@@ -114,7 +118,10 @@ def stream_response_from_vectorstore(query, phone_number, history=None, summary=
     "引用知识库某条内容时，请在该句末尾用方括号标注其编号，如 ……[1]；\n"
     "只允许使用上面知识库中出现过的编号，不要编造。"
     )
-
+    if failed:
+        system_prompt += ("\n注意：" + "、".join(failed) +
+                            " 知识库本次检索失败，未提供该域内容；若问题属于该域，"
+                            "请明确告知用户该知识库暂不可用，不要假装已检索。")
     yield from _stream_llm(build_messages(system_prompt, history, query, summary), 0.7, RAG_MAX_TOKENS)
 
 
