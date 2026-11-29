@@ -189,7 +189,8 @@ def _figure_chunks(file_path: str, prose: List[str]) -> List[str]:
     if not os.path.exists(side):
         return []
     with open(side, encoding="utf-8") as f:
-        figures = json.load(f).get("figures", [])
+        side = json.load(f)
+    figures = side.get("figures", [])
     prose_lines = {"".join(x.split()) for x in "\n".join(prose).split("\n")}
     stem = os.path.splitext(os.path.basename(file_path))[0]
     out = []
@@ -201,6 +202,13 @@ def _figure_chunks(file_path: str, prose: List[str]) -> List[str]:
         fig_text = clean_text("\n".join(kept))
         for c in chunk_text(fig_text, 500, 50, 30):
             out.append("[图 p%d|%s] " % (fig["page"], stem) + c)
+    for pg in side.get("pages", []):
+        kept = [ln for ln in pg["text"].split("\n")
+                if ln.strip() and "".join(ln.split()) not in prose_lines]
+        if not kept:
+            continue
+        for c in chunk_text(clean_text("\n".join(kept)), 500, 50, 30):
+            out.append("[页 p%d|%s] " % (pg["page"], stem) + c)
     return out
 
 
@@ -237,7 +245,7 @@ def load_and_chunk_file(file_path: str, chunk_size: int = 500, overlap: int = 50
     full_text = extract_text(file_path)
     print(f"提取文本长度: {len(full_text)}")   # 临时调试
     if not full_text or not full_text.strip():
-        return []   # 无有效文本，直接返回空列表
+        full_text = ""   # 扫描书正文为空：不早退，sidecar 救援仍要走
         # 原来这里是 re.sub(r'\s+', ' ', ...)：\s 包含 \n，会把整篇压成一个没有任何断点的长字符串。
     # 而换行恰恰是 pypdf 唯一给出的版面信号（每页末尾追加了一个 \n），
     # 压掉它，上面的按行聚合就退化成"整篇一行"，只能走滑窗，段落边界全丢。
