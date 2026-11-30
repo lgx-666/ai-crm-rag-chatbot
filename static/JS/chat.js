@@ -22,6 +22,65 @@
 
     let isWaiting = false;
 
+    // ---------- 安全 markdown 渲染 ----------
+    // 先整体转义 HTML（任何注入的 <script>/onerror 都变死文本，杜绝 XSS），
+    // 再把 markdown 语法转成安全标签。不引外部库，链接仅放行 http/https/mailto。
+    function escapeHtml(s) {
+        return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    function renderMarkdown(text) {
+        let s = escapeHtml(String(text == null ? '' : text));
+        const blocks = [];
+        s = s.replace(/```([\s\S]*?)```/g, function (_, code) {
+            blocks.push('<pre><code>' + code.replace(/^\n/, '').replace(/\n$/, '') + '</code></pre>');
+            return '\uE000' + (blocks.length - 1) + '\uE001';
+        });
+        s = s.replace(/`([^`\n]+)`/g, '<code>$1</code>');
+        s = s.replace(/^######\s+(.*)$/gm, '<h6>$1</h6>')
+             .replace(/^#####\s+(.*)$/gm, '<h5>$1</h5>')
+             .replace(/^####\s+(.*)$/gm, '<h4>$1</h4>')
+             .replace(/^###\s+(.*)$/gm, '<h3>$1</h3>')
+             .replace(/^##\s+(.*)$/gm, '<h2>$1</h2>')
+             .replace(/^#\s+(.*)$/gm, '<h1>$1</h1>');
+        s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+             .replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
+        s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function (_, label, url) {
+            if (/^(https?:|mailto:)/i.test(url)) {
+                return '<a href="' + url + '" target="_blank" rel="noopener noreferrer">' + label + '</a>';
+            }
+            return label;
+        });
+        const lines = s.split('\n');
+        const out = [];
+        let listType = null;
+        const closeList = function () {
+            if (listType) { out.push(listType === 'ul' ? '</ul>' : '</ol>'); listType = null; }
+        };
+        for (const raw of lines) {
+            const line = raw.trim();
+            if (!line) { closeList(); continue; }
+            if (/^\uE000\d+\uE001$/.test(line) || /^<h[1-6]>/.test(line)) { closeList(); out.push(line); continue; }
+            let m = line.match(/^[-*]\s+(.*)$/);
+            if (m) {
+                if (listType !== 'ul') { closeList(); out.push('<ul>'); listType = 'ul'; }
+                out.push('<li>' + m[1] + '</li>'); continue;
+            }
+            m = line.match(/^\d+\.\s+(.*)$/);
+            if (m) {
+                if (listType !== 'ol') { closeList(); out.push('<ol>'); listType = 'ol'; }
+                out.push('<li>' + m[1] + '</li>'); continue;
+            }
+            closeList();
+            out.push('<p>' + line + '</p>');
+        }
+        closeList();
+        s = out.join('');
+        s = s.replace(/\uE000(\d+)\uE001/g, function (_, i) { return blocks[+i]; });
+        return s;
+    }
+
     // 创建消息元素（供加载历史和发送消息使用）
     function createMessageElement(role, content) {
         const wrapper = document.createElement('div');
@@ -31,7 +90,11 @@
         avatar.textContent = role === 'user' ? '我' : 'AI';
         const bubble = document.createElement('div');
         bubble.className = 'bubble';
-        bubble.textContent = content;
+        if (role === 'assistant') {
+            bubble.innerHTML = renderMarkdown(content);   // 助手答案渲染 markdown（已先转义防 XSS）
+        } else {
+            bubble.textContent = content;                 // 用户输入仍纯文本
+        }
 
         if (role === 'assistant') {
             wrapper.appendChild(avatar);
@@ -151,7 +214,7 @@
                         const json = JSON.parse(payload);
                         if (json.content !== undefined) {
                             fullContent += json.content;
-                            bubble.textContent = fullContent;
+                            bubble.innerHTML = renderMarkdown(fullContent);
                             chatMessages.scrollTop = chatMessages.scrollHeight;
                         } else if (json.error) {
                             showError(json.error);
