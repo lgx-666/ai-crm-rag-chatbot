@@ -52,6 +52,37 @@
             }
             return label;
         });
+        // 表格：连续「| … |」行且第二行为分隔行（|:---|）⇒ 转 <table>。单元格已先转义，安全。
+        const tables = [];
+        const srcLines = s.split('\n');
+        const keptLines = [];
+        for (let i = 0; i < srcLines.length; i++) {
+            const line = srcLines[i].trim();
+            const next = (srcLines[i + 1] || '').trim();
+            const isRow = /^\|.*\|/.test(line);
+            const isSep = /^\|[\s:\-|]+\|/.test(next) && next.indexOf('-') >= 0;
+            if (isRow && isSep) {
+                const rows = [line];
+                let j = i + 2;
+                while (j < srcLines.length && /^\|.*\|/.test(srcLines[j].trim())) {
+                    rows.push(srcLines[j].trim()); j++;
+                }
+                const parse = function (r) {
+                    return r.replace(/^\|/, '').replace(/\|$/, '').split('|').map(function (c) { return c.trim(); });
+                };
+                let html = '<table><thead><tr>' + parse(rows[0]).map(function (c) { return '<th>' + c + '</th>'; }).join('') + '</tr></thead><tbody>';
+                for (let k = 1; k < rows.length; k++) {
+                    html += '<tr>' + parse(rows[k]).map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>';
+                }
+                html += '</tbody></table>';
+                tables.push(html);
+                keptLines.push('\uE002' + (tables.length - 1) + '\uE003');
+                i = j - 1;
+            } else {
+                keptLines.push(srcLines[i]);
+            }
+        }
+        s = keptLines.join('\n');
         const lines = s.split('\n');
         const out = [];
         let listType = null;
@@ -61,7 +92,7 @@
         for (const raw of lines) {
             const line = raw.trim();
             if (!line) { closeList(); continue; }
-            if (/^\uE000\d+\uE001$/.test(line) || /^<h[1-6]>/.test(line)) { closeList(); out.push(line); continue; }
+            if (/^\uE000\d+\uE001$/.test(line) || /^\uE002\d+\uE003$/.test(line) || /^<h[1-6]>/.test(line)) { closeList(); out.push(line); continue; }
             let m = line.match(/^[-*]\s+(.*)$/);
             if (m) {
                 if (listType !== 'ul') { closeList(); out.push('<ul>'); listType = 'ul'; }
@@ -78,6 +109,7 @@
         closeList();
         s = out.join('');
         s = s.replace(/\uE000(\d+)\uE001/g, function (_, i) { return blocks[+i]; });
+        s = s.replace(/\uE002(\d+)\uE003/g, function (_, i) { return tables[+i]; });
         return s;
     }
 

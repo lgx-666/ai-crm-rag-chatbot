@@ -191,6 +191,23 @@ body {
 .message.assistant .bubble strong {
     font-weight: 600;
 }
+.message.assistant .bubble table {
+    border-collapse: collapse;
+    margin: 6px 0;
+    width: 100%;
+    font-size: 14px;
+}
+.message.assistant .bubble th,
+.message.assistant .bubble td {
+    border: 1px solid #e5e5e5;
+    padding: 6px 8px;
+    text-align: left;
+    vertical-align: top;
+}
+.message.assistant .bubble th {
+    background: #f2f2f7;
+    font-weight: 600;
+}
 
 .typing-indicator {
     display: none;
