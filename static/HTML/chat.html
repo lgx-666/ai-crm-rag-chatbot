@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AI 知识助手</title>
+    <title>码问 CodeAsk</title>
     <!-- 正确引用 CSS（路径为 /static/CSS/chat.css） -->
     <link rel="stylesheet" href="/static/CSS/chat.css">
 </head>
@@ -12,8 +12,8 @@
 <body>
     <div class="chat-container">
         <header class="chat-header">
-            <h1>🤖 AI 知识助手</h1>
-            <p>大模型原理 · Java 后端核心 · 知识问答</p>
+            <h1>🤖 码问 CodeAsk</h1>
+            <p>码问——技术知识，有问必答。</p>
             <!-- 用户栏：显示手机号、个人信息、退出 -->
             <div class="user-bar">
                 <span id="userDisplay"></span>
@@ -25,13 +25,21 @@
         <main class="chat-messages" id="chatMessages">
             <!-- 初始欢迎消息 -->
             <div class="message assistant">
-                <div class="avatar">AI</div>
-                <div class="bubble">您好！我是 AI 知识助手，可以为您解答大模型和 Java 后端开发的相关问题。</div>
+                <div class="avatar">码</div>
+                <div class="bubble">您好！我是码问（CodeAsk），可解答编程语言、计算机原理、数据库、框架等计算机技术问题。</div>
             </div>
         </main>
 
-        <div class="typing-indicator" id="typingIndicator">AI 正在思考...</div>
+        <div class="typing-indicator" id="typingIndicator">码问正在思考...</div>
         <div class="error-message" id="errorMessage"></div>
+
+        <div class="strict-bar">
+            <label class="strict-label">
+                <input type="checkbox" id="strictToggle">
+                <span class="strict-text">只用知识库作答（不补充通用知识）</span>
+            </label>
+            <div class="strict-hint">提示：仅约束知识库技术问答（编程语言/原理/数据库/框架）；闲聊、联网、查库不受此开关影响</div>
+        </div>
 
         <div class="chat-input-area">
             <input type="text" id="userInput" placeholder="输入您的问题..." />

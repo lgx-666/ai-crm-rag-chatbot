@@ -209,6 +209,34 @@ body {
     font-weight: 600;
 }
 
+.strict-bar {
+    padding: 6px 24px 0;
+    background: #fafafa;
+    border-top: 1px solid #e5e5e5;
+}
+.strict-label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: #666;
+    cursor: pointer;
+    user-select: none;
+}
+.strict-label input {
+    accent-color: #007aff;
+    cursor: pointer;
+}
+.strict-label input:checked ~ .strict-text {
+    color: #007aff;
+    font-weight: 600;
+}
+.strict-hint {
+    font-size: 12px;
+    color: #8a8a8e;
+    margin: 2px 0 6px 22px;
+}
+
 .typing-indicator {
     display: none;
     padding: 8px 24px;

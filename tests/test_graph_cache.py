@@ -52,7 +52,7 @@ def stub(monkeypatch):
         box["classify"] += 1
         return 1
 
-    def fake_stream(query, phone_number, history=None, summary=""):
+    def fake_stream(query, phone_number, history=None, summary="", strict=False):
         box["rag"] += 1
         yield from ["RAG", " 是", "检索增强生成。"]
 

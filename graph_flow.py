@@ -32,6 +32,7 @@ class ChatState(TypedDict, total=False):
     intent: int
     answer: str                     # handler 产出的完整答案
     scope: str                    # 用户画像签名，进缓存 key，防跨用户串答案
+    strict: bool                  # 只用知识库作答开关，进缓存 key 防软/硬串答案
     cache_answer: str             # 非空即代表缓存命中
 
 
@@ -73,7 +74,8 @@ def prepare(state: ChatState) -> dict:
     summary = update_and_get_summary(phone)
     update_chat_history(phone, "user", query)
     return {"history": history, "summary": summary,
-        "is_new_user": is_new_user, "prefix": "", "scope": profile_scope(phone)}
+        "is_new_user": is_new_user, "prefix": "",
+        "scope": profile_scope(phone) + ("|strict" if state.get("strict") else "")}
 
 
 def classify(state: ChatState) -> dict:
@@ -105,7 +107,8 @@ def cache_hit_node(state: ChatState) -> dict:
 
 def rag_node(state: ChatState) -> dict:      # 意图1 知识库
     gen = stream_response_from_vectorstore(state["query"], state["phone_number"],
-                                        state["history"], state["summary"])
+                                        state["history"], state["summary"],
+                                        strict=state.get("strict", False))
     return {"answer": _stream_out(gen)}
 
 def web_node(state: ChatState) -> dict:      # 意图2 联网

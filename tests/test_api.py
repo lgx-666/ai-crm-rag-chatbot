@@ -107,7 +107,7 @@ def test_chat_streams_tokens_via_sse(client, monkeypatch):
     # 埋点接线：handler 存在时 callbacks 一定要传到 graph.stream
     assert fake.seen["stream_mode"] == "custom"
     assert fake.seen["config"] == {"callbacks": [sentinel]}
-    assert fake.seen["inputs"] == {"phone_number": "139", "query": "hi"}
+    assert fake.seen["inputs"] == {"phone_number": "139", "query": "hi", "strict": False}
 
 
 def test_chat_without_langfuse_config_passes_no_callbacks(client, monkeypatch):
@@ -123,6 +123,17 @@ def test_chat_without_langfuse_config_passes_no_callbacks(client, monkeypatch):
     assert r.status_code == 200
     assert "".join(_sse_tokens(r.get_data(as_text=True))) == "你好呀"
     assert fake.seen["config"] is None
+
+
+def test_chat_strict_flag_passed_to_state(client, monkeypatch):
+    """开关接线：/chat body 的 strict 必须进 graph state（否则硬约束永远不生效）。"""
+    token = client.post("/login", json={"phone_number": "139", "password": "pw"}).get_json()["token"]
+    fake = _RecordingFakeGraph()
+    monkeypatch.setattr("app.chat_graph", fake)
+    monkeypatch.setattr("app.callback_handler", lambda: None)
+    client.post("/chat", json={"query": "hi", "strict": True},
+                headers={"Authorization": f"Bearer {token}"})
+    assert fake.seen["inputs"]["strict"] is True
 
 
 # ---------- 越权隔离（API 层安全回归）----------

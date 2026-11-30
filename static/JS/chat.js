@@ -19,6 +19,13 @@
     const sendButton = document.getElementById('sendButton');
     const typingIndicator = document.getElementById('typingIndicator');
     const errorMessage = document.getElementById('errorMessage');
+    const strictToggle = document.getElementById('strictToggle');
+
+    // 「只用知识库作答」开关：持久化到 localStorage，随 /chat 请求传 strict
+    strictToggle.checked = localStorage.getItem('strict') === '1';
+    strictToggle.addEventListener('change', () => {
+        localStorage.setItem('strict', strictToggle.checked ? '1' : '0');
+    });
 
     let isWaiting = false;
 
@@ -119,7 +126,7 @@
         wrapper.className = `message ${role}`;
         const avatar = document.createElement('div');
         avatar.className = 'avatar';
-        avatar.textContent = role === 'user' ? '我' : 'AI';
+        avatar.textContent = role === 'user' ? '我' : '码';
         const bubble = document.createElement('div');
         bubble.className = 'bubble';
         if (role === 'assistant') {
@@ -164,7 +171,7 @@
                     // 没有历史，显示默认欢迎消息
                     const welcomeDiv = document.createElement('div');
                     welcomeDiv.className = 'message assistant';
-                    welcomeDiv.innerHTML = `<div class="avatar">AI</div><div class="bubble">您好！我是 AI 知识助手，可以为您解答大模型和 Java 后端开发的相关问题。</div>`;
+                    welcomeDiv.innerHTML = `<div class="avatar">码</div><div class="bubble">您好！我是码问（CodeAsk），可解答编程语言、计算机原理、数据库、框架等计算机技术问题。</div>`;
                     chatMessages.appendChild(welcomeDiv);
                 } else {
                     // 逐条渲染历史消息
@@ -217,7 +224,7 @@
                     'Content-Type': 'application/json',
                     'Authorization': 'Bearer ' + localStorage.getItem('token')
                 },
-                body: JSON.stringify({ query: query })
+                body: JSON.stringify({ query: query, strict: strictToggle.checked })
             });
 
             if (!response.ok) {

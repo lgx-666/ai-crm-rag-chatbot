@@ -58,7 +58,7 @@ def build_messages(system_prompt: str, history: list, query: str,
 
 
 # RAG核心函数，负责从向量检索知识并调用LLM生产答案
-def stream_response_from_vectorstore(query, phone_number, history=None, summary=""):
+def stream_response_from_vectorstore(query, phone_number, history=None, summary="", strict=False):
     """意图1：知识库问答（流式）。先按主题路由选出该查的集合，只检索该域知识块
     拼进 system_prompt，再逐 token 产出回答。
     """
@@ -110,13 +110,24 @@ def stream_response_from_vectorstore(query, phone_number, history=None, summary=
     #   “根据以下知识库内容” → 要求模型以知识库为基础。
     #   “尽量引用” → 允许模型在知识库基础上做总结和扩展（而非严格复制）。
     #   模型会优先使用知识库事实，同时利用自身语言能力进行润色、结构化和补充，这通常能提升回答的可读性和完整性。
+    if strict:
+        instruction = (
+            "你只能依据上方知识库内容作答，不得使用自身通用知识补充或润色事实。\n"
+            "若知识库未覆盖该问题，请明确告知用户知识库未包含相关内容，不要编造答案。\n"
+            "引用知识库某条内容时，请在该句末尾用方括号标注其编号，如 ……[1]；\n"
+            "只允许使用上面知识库中出现过的编号，不要编造。"
+        )
+    else:
+        instruction = (
+            "请以清晰、准确、结构化的方式回答，尽量引用知识库中的内容。\n"
+            "引用知识库某条内容时，请在该句末尾用方括号标注其编号，如 ……[1]；\n"
+            "只允许使用上面知识库中出现过的编号，不要编造。"
+        )
     system_prompt = (
     "你是一个专业的技术知识助手。根据以下知识库内容和用户信息，回答用户的问题。\n"
     "知识库内容：\n" + context + "\n\n"
     "用户信息：\n" + user_info_str + "\n"
-    "请以清晰、准确、结构化的方式回答，尽量引用知识库中的内容。\n"
-    "引用知识库某条内容时，请在该句末尾用方括号标注其编号，如 ……[1]；\n"
-    "只允许使用上面知识库中出现过的编号，不要编造。"
+    + instruction
     )
     if failed:
         system_prompt += ("\n注意：" + "、".join(failed) +
@@ -136,7 +147,7 @@ def stream_other_intents(query, phone_number, history=None, summary=""):
     
     # 2. 构建提示词（无知识库）
     system_prompt = (
-        f"你是「AI 知识助手」，一个面向大模型原理与 Java 后端知识的客服机器人。"
+        f"你是「码问」（CodeAsk），一个面向计算机技术知识（编程语言、计算机原理、数据库、框架等）的问答助手。"
         f"回答闲聊时保持这个产品身份，不要自称任何底层大模型名称。"
         f"用户信息：{user_info_str}。请恰当回复用户。"
     )

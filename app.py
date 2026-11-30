@@ -123,7 +123,8 @@ def chat_api():
             # stream_mode="custom"：只收节点里 writer(...) 外发的自定义数据（即逐 token）
             # config.callbacks：LangGraph 会把这条链的每个节点开成一个 span，
             # 并自动下传给节点内的 LangChain 调用（db/fc 两个 Agent 因此不用单独埋）
-            for chunk in chat_graph.stream({"phone_number": phone_number, "query": query},
+            for chunk in chat_graph.stream({"phone_number": phone_number, "query": query,
+                                        "strict": bool(data.get("strict", False))},
                                         stream_mode="custom",
                                         config={"callbacks": [handler]} if handler else None):
                 tok = chunk.get("token", "")

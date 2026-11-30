@@ -1,8 +1,8 @@
-# AI_CRM — RAG 知识问答客服机器人（Flask + Chroma + LangChain/LangGraph）
+# 码问 CodeAsk — 计算机技术知识图谱 + 问答助手（Flask + Chroma + LangChain/LangGraph）
 
 ![tests](https://github.com/lgx-666/ai-crm-rag-chatbot/actions/workflows/ci.yml/badge.svg)
 
-面向大模型与 Java 后端课程资料的问答机器人：意图分类 + 主题路由检索 + SSE 流式 +
+面向计算机技术知识（编程语言、计算机原理、数据库、框架）的问答助手：意图分类 + 主题路由检索 + SSE 流式 +
 多轮记忆（滑窗 + 滚动摘要）+ JWT 鉴权 + RAGAS 量化评估 + Langfuse 自托管埋点 +
 Redis 问答缓存 + Docker 化。
 
