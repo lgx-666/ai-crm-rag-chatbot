@@ -2,7 +2,7 @@
 import os
 import sys
 from file_loader import load_and_chunk_file
-from db.vector_db import add_documents_to_collection
+from db.vector_db import add_documents_to_collection, get_market_collection, get_course_collection
 import hashlib
 from config import COLLECTION_MARKET, COLLECTION_COURSE
 
@@ -65,9 +65,12 @@ def import_files(directory: str, collection: str, extensions=('.pdf', '.docx', '
         unique_metas.append(meta)
         ids.append(cid)
 
+    coll = get_market_collection() if collection == COLLECTION_MARKET else get_course_collection()
+    before = coll.count()
     add_documents_to_collection(collection, unique_chunks,
                                 metadatas=unique_metas, ids=ids)
-    print(f"成功导入 {len(unique_chunks)} 个文档块到集合 {collection}")
+    added = coll.count() - before
+    print(f"提交 {len(unique_chunks)} 条，实际新增 {added} 条，跳过已存在 {len(unique_chunks) - added} 条（集合 {collection}）")
 
 
     # #54：换了语料就等于换了召回结果，缓存里的旧答案必须失效。
